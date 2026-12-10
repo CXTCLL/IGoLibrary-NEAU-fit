@@ -6,4 +6,8 @@ last_jwt.json
 *.bak-*
 __pycache__/
 *.pyc
-patchtest/
+
+# 构建产物
+build/
+dist/
+*.spec

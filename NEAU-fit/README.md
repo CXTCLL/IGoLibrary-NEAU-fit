@@ -5,6 +5,25 @@
 
 > 只处理**本机当前登录用户自己**的会话凭据，不涉及他人账号，也不需要绕过任何鉴权。
 
+## 不想装 Python？直接用 exe
+
+到 [Releases](https://github.com/CXTCLL/IGoLibrary-NEAU-fit/releases/latest) 下载
+`NEAU-fit-v1.0.0-win64.zip`（或单个 `NEAU-fit.exe`），解压后：
+
+- 双击 **`双击刷新会话.bat`**，或
+- 命令行：`NEAU-fit.exe` / `NEAU-fit.exe check` / `NEAU-fit.exe patch` / `NEAU-fit.exe revert`
+
+```
+NEAU-fit.exe                  刷新会话（默认）
+NEAU-fit.exe refresh --wait 240
+NEAU-fit.exe check            体检
+NEAU-fit.exe patch            打二维码补丁（幂等，自动备份）
+NEAU-fit.exe revert           还原官方原版 DLL
+```
+
+exe 是 PyInstaller 单文件打包（约 13 MB，内置 Python 3.12 + cryptography），
+首次运行可能被 SmartScreen 拦一下：`更多信息 → 仍要运行`。
+自己从源码重新打包：`powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1`。
 ---
 
 ## 里面有什么

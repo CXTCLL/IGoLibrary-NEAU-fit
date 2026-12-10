@@ -71,7 +71,20 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 LIST_QUERY = ("query list { userAuth { reserve { libs(libType: -1) "
               "{ lib_id lib_name is_open lib_rt { seats_has } } } } }")
 
-STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "last_jwt.json")
+def data_dir() -> str:
+    """源码运行时用脚本所在目录；打成 exe 后用 %LOCALAPPDATA%\\NEAU-fit"""
+    if getattr(sys, "frozen", False):
+        base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "NEAU-fit")
+    else:
+        base = os.path.dirname(os.path.abspath(__file__))
+    try:
+        os.makedirs(base, exist_ok=True)
+    except OSError:
+        pass
+    return base
+
+
+STATE_FILE = os.path.join(data_dir(), "last_jwt.json")
 
 
 # ------------------------------------------------------------------ DPAPI / AES-GCM
@@ -435,8 +448,7 @@ def main() -> int:
     ap.add_argument("--force-refresh", action="store_true", help="不管新旧都推送")
     a = ap.parse_args()
 
-    here = os.path.dirname(os.path.abspath(__file__))
-    out_cookie = os.path.join(here, "cookie.txt")
+    out_cookie = os.path.join(data_dir(), "cookie.txt")
 
     print("[1/5] 读取微信 Cookie 库（优先不关微信）...")
     key = load_master_key()
