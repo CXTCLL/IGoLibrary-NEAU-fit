@@ -1,3 +1,6 @@
+> **NEAU 专属工具包**：本仓库的 [`NEAU-fit/`](NEAU-fit/) 分支内容（`neau-fit` 分支）包含
+> 东北农业大学场景下「从微信取会话 → 直接登录抢座软件」的一键脚本，以及把本项目内置那张
+> 扫不出来的假二维码修好的补丁工具。详见 [NEAU-fit/README.md](NEAU-fit/README.md)。
 <p align="center">
   <img src="docs/images/ex/软件图标-大.png" alt="IGoLibrary Icon" width="120" />
 </p>

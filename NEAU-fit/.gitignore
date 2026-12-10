@@ -1,0 +1,9 @@
+# 会话凭据，绝不入库
+cookie.txt
+**/cookie.txt
+last_jwt.json
+*.bak
+*.bak-*
+__pycache__/
+*.pyc
+patchtest/
