@@ -1,7 +1,6 @@
-> **NEAU 专属工具包**：本仓库的 [`NEAU-fit/`](NEAU-fit/) 分支内容（`neau-fit` 分支）包含
-> 东北农业大学场景下「从微信取会话 → 直接登录抢座软件」的一键脚本，以及把本项目内置那张
-> 扫不出来的假二维码修好的补丁工具。详见 [NEAU-fit/README.md](NEAU-fit/README.md)。
-<p align="center">
+> **第一次用？先看这份傻瓜说明 → [NEAU-fit/README.md](NEAU-fit/README.md)**
+> 从下载、解压、双击，到"屏幕上出现什么字是什么意思"都写清楚了；也写明了哪些功能在 NEAU 根本用不了
+> （软件自带的「扫码取 Cookie」、远程签到、明日预约）。直接下 exe 的：[Releases](https://github.com/CXTCLL/IGoLibrary-NEAU-fit/releases/latest)
   <img src="docs/images/ex/软件图标-大.png" alt="IGoLibrary Icon" width="120" />
 </p>
 
