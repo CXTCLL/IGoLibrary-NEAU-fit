@@ -71,17 +71,34 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 LIST_QUERY = ("query list { userAuth { reserve { libs(libType: -1) "
               "{ lib_id lib_name is_open lib_rt { seats_has } } } } }")
 
-def data_dir() -> str:
-    """源码运行时用脚本所在目录；打成 exe 后用 %LOCALAPPDATA%\\NEAU-fit"""
-    if getattr(sys, "frozen", False):
-        base = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "NEAU-fit")
-    else:
-        base = os.path.dirname(os.path.abspath(__file__))
+def _writable(path: str) -> bool:
     try:
-        os.makedirs(base, exist_ok=True)
-    except OSError:
-        pass
-    return base
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".probe")
+        with open(probe, "w") as f:
+            f.write("1")
+        os.remove(probe)
+        return True
+    except Exception:
+        return False
+
+
+def data_dir() -> str:
+    """找个能写的地方放 cookie.txt / last_jwt.json。
+    源码运行 → 脚本目录；exe → %LOCALAPPDATA%\\NEAU-fit，不可写就退到 exe 目录、再退 TEMP。"""
+    if not getattr(sys, "frozen", False):
+        base = os.path.dirname(os.path.abspath(__file__))
+        if _writable(base):
+            return base
+    candidates = [
+        os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "NEAU-fit"),
+        os.path.dirname(os.path.abspath(sys.executable)),
+        os.path.join(os.environ.get("TEMP") or os.path.expanduser("~"), "NEAU-fit"),
+    ]
+    for c in candidates:
+        if _writable(c):
+            return c
+    return os.environ.get("TEMP") or "."
 
 
 STATE_FILE = os.path.join(data_dir(), "last_jwt.json")
@@ -133,13 +150,63 @@ def decode_text(v: bytes) -> str:
 
 
 # ------------------------------------------------------------------ 微信开关（仅回落用）
-def tasklist_has(name: str) -> bool:
+# 用 Win32 快照/终止进程，而不是 taskkill + 管道：
+# 在受限环境（沙箱、某些终端）里子进程管道会被禁掉，tasklist 会静默失败。
+TH32CS_SNAPPROCESS = 0x00000002
+PROCESS_TERMINATE = 0x0001
+
+
+class PROCESSENTRY32(ctypes.Structure):
+    _fields_ = [
+        ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+        ("th32ProcessID", wintypes.DWORD),
+        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
+        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+        ("th32ParentProcessID", wintypes.DWORD),
+        ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+        ("szExeFile", ctypes.c_char * 260),
+    ]
+
+
+def _processes():
+    """返回 [(pid, exe_name), ...]"""
+    k32 = ctypes.windll.kernel32
+    snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if snap == -1 or snap is None:
+        return []
+    out = []
     try:
-        return name.lower() in subprocess.run(
-            ["tasklist", "/FI", f"IMAGENAME eq {name}", "/NH"],
-            capture_output=True, text=True, timeout=15).stdout.lower()
-    except Exception:
-        return False
+        entry = PROCESSENTRY32()
+        entry.dwSize = ctypes.sizeof(PROCESSENTRY32)
+        ok = k32.Process32First(snap, ctypes.byref(entry))
+        while ok:
+            name = entry.szExeFile.decode("mbcs", "replace")
+            out.append((int(entry.th32ProcessID), name))
+            ok = k32.Process32Next(snap, ctypes.byref(entry))
+    finally:
+        k32.CloseHandle(snap)
+    return out
+
+
+def pids_by_name(name: str):
+    low = name.lower()
+    return [pid for pid, exe in _processes() if exe.lower() == low]
+
+
+def kill_by_name(name: str) -> int:
+    k32 = ctypes.windll.kernel32
+    killed = 0
+    for pid in pids_by_name(name):
+        h = k32.OpenProcess(PROCESS_TERMINATE, False, pid)
+        if h:
+            if k32.TerminateProcess(h, 1):
+                killed += 1
+            k32.CloseHandle(h)
+    return killed
+
+
+def tasklist_has(name: str) -> bool:
+    return bool(pids_by_name(name))
 
 
 def close_wechat() -> bool:
@@ -148,7 +215,7 @@ def close_wechat() -> bool:
         return False
     print(f"[!] Cookie 库被微信独占锁住，临时关掉微信（{', '.join(procs)}）")
     for p in procs:
-        subprocess.run(["taskkill", "/F", "/IM", p], capture_output=True)
+        kill_by_name(p)
     for _ in range(20):
         if not any(tasklist_has(p) for p in ("Weixin.exe", "WeChat.exe")):
             break
@@ -363,7 +430,7 @@ def write_session_credential(cookie: str) -> None:
 
 
 def restart_app():
-    subprocess.run(["taskkill", "/F", "/IM", APP_PROC], capture_output=True)
+    kill_by_name(APP_PROC)
     time.sleep(1.2)
     target = APP_LAUNCHER if os.path.exists(APP_LAUNCHER) else APP_EXE
     subprocess.Popen([target], cwd=os.path.dirname(target))
@@ -462,8 +529,12 @@ def main() -> int:
     for need in ("Authorization=", "wechatSESS_ID="):
         if need not in cookie:
             print(f"[!] 没解到 {need.strip('=')}，这份 Cookie 用不了")
-    with open(out_cookie, "w", encoding="utf-8") as f:
-        f.write(cookie)
+    try:
+        with open(out_cookie, "w", encoding="utf-8") as f:
+            f.write(cookie)
+    except OSError as e:
+        print(f"      [!] 写不进 {out_cookie}（{e}），不影响后续，只是无法留档")
+        out_cookie = "(未落盘)"
     exp = jwt_expire_at(cookie)
     print(f"      命中 {len(rows)} 条，已写入 {out_cookie}（{len(cookie)} 字符）")
 
