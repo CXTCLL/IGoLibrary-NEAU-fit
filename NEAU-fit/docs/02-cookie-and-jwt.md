@@ -11,7 +11,7 @@ JWT 一过期，平台自己就回 40001 —— 这就是「Cookie 明明刚抓�
 | 时间 | 事件 | Cookie 变化 |
 |---|---|---|
 | 12:20:55 | 微信授权签发 | `Authorization` 到期 **12:50:53** |
-| 12:44:38 | 在公众号里打开「服务 → 座位预约」 | `wechatSESS_ID` `6f954728…` → `d376792d…`（到 13:44）、`SERVERID` 换新；**JWT 不变** |
+| 12:44:38 | 在公众号里打开「服务 → 座位预约」 | `wechatSESS_ID` 旧值 → 新值（到 13:44）、`SERVERID` 换新；**JWT 不变** |
 | 12:48:43 | 用这份 Cookie 打 GraphQL `list` | 200，12 个场馆 |
 | 12:51:45 | 同一份 Cookie，JWT 刚过期 | `{"errors":[{"msg":"access denied!","code":40001}],"data":{"userAuth":null}}` |
 
