@@ -28,6 +28,15 @@ except Exception:
     pass
 
 DEFAULT_APP = r"E:\Applicatiom\IGoLibrary-Ex\app"
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+try:
+    from winlocate import resolve_app_dir
+except ImportError:                      # 退化为固定默认路径
+    def resolve_app_dir(d):
+        return d
 DLL_NAME = "IGoLibrary.Ex.Desktop.dll"
 MANIFEST = "update-manifest.json"
 BAK_SUFFIX = ".bak-1.0.3"
@@ -101,8 +110,9 @@ def jwt_exp(cookie):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--app-dir", default=DEFAULT_APP)
+    ap.add_argument("--app-dir", default=None, help="软件 app 目录（默认自动查找）")
     a = ap.parse_args()
+    a.app_dir = a.app_dir or resolve_app_dir(DEFAULT_APP)
     ok = True
 
     print("=" * 62)

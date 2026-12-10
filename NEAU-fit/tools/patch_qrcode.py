@@ -34,6 +34,15 @@ except Exception:
     pass
 
 DEFAULT_APP = r"E:\Applicatiom\IGoLibrary-Ex\app"
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+try:
+    from winlocate import resolve_app_dir
+except ImportError:                      # 退化为固定默认路径
+    def resolve_app_dir(d):
+        return d
 DLL_NAME = "IGoLibrary.Ex.Desktop.dll"
 MANIFEST = "update-manifest.json"
 BAK_SUFFIX = ".bak-1.0.3"
@@ -200,7 +209,7 @@ def patch(dll_path: str, revert: bool = False) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="替换 IGoLibrary-Ex 内置的假二维码")
-    ap.add_argument("--app-dir", default=DEFAULT_APP, help="软件 app 目录")
+    ap.add_argument("--app-dir", default=None, help="软件 app 目录（默认自动查找）")
     ap.add_argument("--revert", action="store_true", help="从 .bak 还原")
     ap.add_argument("--save-qr", metavar="PATH", help="把新二维码导出成 PNG")
     a = ap.parse_args()
@@ -210,7 +219,9 @@ def main() -> int:
             f.write(NEW_PNG)
         print(f"新二维码已导出：{a.save_qr}")
 
-    return patch(os.path.join(a.app_dir, DLL_NAME), a.revert)
+    app_dir = a.app_dir or resolve_app_dir(DEFAULT_APP)
+    print(f"软件目录：{app_dir}")
+    return patch(os.path.join(app_dir, DLL_NAME), a.revert)
 
 
 if __name__ == "__main__":

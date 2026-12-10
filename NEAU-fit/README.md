@@ -1,121 +1,184 @@
-# IGoLibrary-NEAU-fit
+# NEAU 图书馆抢座 · 装机与使用说明（小白版）
 
-面向**东北农业大学（NEAU）**图书馆「座位预约」（traceint / 我去图书馆 平台）的抢座软件配套工具：
-把微信里已经登录的会话搬进 `IGoLibrary-Ex`，顺手修掉它那张扫不出来的假二维码。
-
-> 只处理**本机当前登录用户自己**的会话凭据，不涉及他人账号，也不需要绕过任何鉴权。
-
-## 不想装 Python？直接用 exe
-
-到 [Releases](https://github.com/CXTCLL/IGoLibrary-NEAU-fit/releases/latest) 下载
-`NEAU-fit-v1.0.0-win64.zip`（或单个 `NEAU-fit.exe`），解压后：
-
-- 双击 **`双击刷新会话.bat`**，或
-- 命令行：`NEAU-fit.exe` / `NEAU-fit.exe check` / `NEAU-fit.exe patch` / `NEAU-fit.exe revert`
-
-```
-NEAU-fit.exe                  刷新会话（默认）
-NEAU-fit.exe refresh --wait 240
-NEAU-fit.exe check            体检
-NEAU-fit.exe patch            打二维码补丁（幂等，自动备份）
-NEAU-fit.exe revert           还原官方原版 DLL
-```
-
-exe 是 PyInstaller 单文件打包（约 13 MB，内置 Python 3.12 + cryptography），
-首次运行可能被 SmartScreen 拦一下：`更多信息 → 仍要运行`。
-自己从源码重新打包：`powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1`。
----
-
-## 里面有什么
-
-```
-刷新抢座会话.bat          ← 日常就双击这一个
-scripts/
-  push_session.py         ← 主脚本：读微信 Cookie → 写会话 → 重启软件 → 验证
-  get_cookie.py           ← 只导出 Cookie 到 cookie.txt（想手动粘贴时用）
-  一键刷新会话.bat         ← 同上，脚本目录内自用
-  一键获取Cookie.bat
-tools/
-  patch_qrcode.py         ← 把软件里那张"假二维码"换成可扫描的说明卡（可 --revert）
-  check_install.py        ← 体检：补丁/清单/会话/微信库/依赖 一把过
-docs/
-  01-fake-qrcode.md       ← 假二维码的取证过程
-  02-cookie-and-jwt.md    ← 为什么 40001、为什么"打开页面也不换 Cookie"
-  03-faq.md               ← 常见问题
-```
+> 这份说明写给**完全不懂电脑**的人：只会开机、会用鼠标点东西，也能在 10 分钟内弄好。
 
 ---
 
-## 快速开始
+## 0. 先用 30 秒搞懂在干什么
 
-1. 装 Python 3.10+（安装时勾 **Add python.exe to PATH**）
-2. 微信里打开一次：「东北农业大学图书馆」公众号 → **服务** → **座位预约**
-3. 双击 **`刷新抢座会话.bat`**
+- 抢座软件（IGoLibrary-Ex）要"证明你是你"，才能替你抢座。这个证明叫 **Cookie**。
+- 抢座软件自带的"扫码取 Cookie"功能**是坏的**（内置那张二维码是张假图片，微信扫不出东西）。
+- 所以需要这个小工具：**它从你电脑上的微信里，把这份证明取出来，直接塞进抢座软件。**
+
+它自己不抢座，也不联网上传任何东西。
+
+> **Cookie 是什么**：一段字符，等于"临时门禁卡"，**30 分钟过期**。过期了就再刷一次（第 3 节）。
+
+---
+
+## 1. 你需要什么（对着清单核对）
+
+| 项目 | 要求 | 怎么确认 |
+|---|---|---|
+| 电脑 | Windows 10 或 11，**64 位** | 桌面「此电脑」右键 → 属性 → 看"系统类型" |
+| 微信 电脑版 | **4.x**（2024 年后的版本） | 微信左下角「≡」→ 设置 → 关于微信 |
+| 抢座软件 IGoLibrary-Ex | v1.0.3，且**能正常打开** | 桌面/开始菜单能找到它 |
+| 本工具 | `NEAU-fit.exe` | 第 2 节下载 |
+
+**不需要**：Python、抓包软件、装证书、改代理、管理员权限。
+
+⚠️ **前提**：你的图书馆账号已经能在**微信**里正常预约 —— 也就是手机微信里
+「东北农业大学图书馆」公众号 → 服务 → 座位预约，能进去看到选座页面。进不去就先解决这个。
+
+---
+
+## 2. 三步装好（约 3 分钟）
+
+### 第 1 步：下载
+
+1. 用浏览器打开：<https://github.com/CXTCLL/IGoLibrary-NEAU-fit/releases/latest>
+2. 找到 **`NEAU-fit-v1.0.0-win64.zip`**，点它下载（约 12 MB）
+
+> 打不开 GitHub？换手机热点再试。实在打不开，就让能下的人把 zip 发给你。
+
+### 第 2 步：解压
+
+1. 在「下载」文件夹里找到这个 zip
+2. **右键 → 全部解压缩 → 解压到桌面**
+3. 桌面上会出现文件夹 `NEAU-fit-v1.0.0-win64`，里面有：
 
 ```
-[1/5] 读取微信 Cookie 库（优先不关微信）...
-      命中 9 条，已写入 ...\cookie.txt（830 字符）
-[2/5] JWT 到期：2026-12-10 14:54:24（约 110 分钟后）
-[3/5] 写入 Windows 凭据管理器 IGoLibrary-Ex.Session ...
-[4/5] 重启抢座软件（启动即自动恢复会话）...
+NEAU-fit.exe            ← 工具本体（不要双击它）
+双击刷新会话.bat          ← 以后就双击这个
+使用说明.txt
+LICENSE
+```
+
+### 第 3 步：第一次运行
+
+1. **双击 `双击刷新会话.bat`**
+2. 如果跳出蓝色窗口「Windows 已保护你的电脑」→ 点 **更多信息** → **仍要运行**
+   （这是没买签名证书的正常提示，不是病毒）
+3. 黑窗口里滚字，最后看到这一行就成功了：
+
+```
 [验证] OK，可预约场馆 12 个：
        126493 140自习室 … 126563 524自习室 …
 完成：抢座软件已登录。
 ```
 
-`Authorization` 是 30 分钟一次的 JWT，**抢座前现刷**，别提前几小时。
+看到这个，抢座软件里就已经是登录状态了，可以直接用。
 
 ---
 
-## 原理一句话版
+## 3. 日常怎么用（每次抢座前 30 秒）
 
-| 环节 | 做法 |
+1. **手机或电脑微信**里打开一次：
+   「东北农业大学图书馆」公众号 → **服务** → **座位预约**
+   （看到选座页面就行，**不用**选座，3 秒后可以退出）
+2. **双击 `双击刷新会话.bat`**，等它跑完（它会自动关一下微信，读完再帮你开回来）
+3. 到抢座软件里点开始抢座
+
+> 每次都要刷，因为 Cookie 只活 **30 分钟**。快到点了没刷，抢座时会提示未登录。
+
+---
+
+## 4. 屏幕上出现这些字，是什么意思（对照表）
+
+| 你看到 | 意思 | 怎么办 |
+|---|---|---|
+| `[验证] OK，可预约场馆 12 个` | 成功 | 去抢座 |
+| `JWT 到期：… （约 25 分钟后）` | 成功，还剩下多少时间 | 在这个时间之前抢 |
+| `[!] 这份 JWT 已经过期了` | 微信里那份也过期了 | 按第 3 节第 1 步在微信打开一次，再双击 bat |
+| `没找到 traceint Cookie` | 微信里没进过图书馆页面 | 先做第 3 节第 1 步 |
+| `access denied` / `40001` | Cookie 失效或没带全 | 重新做第 3 节；仍不行做第 8 节 |
+| `找不到抢座主程序` | 抢座软件没装，或装在别处 | 看第 5 节 |
+| `授权参数错误` / 签到相关报错 | 正常：NEAU 不支持远程签到 | 别管它，看第 6 节 |
+| `prereserve` 为空 / 明日预约点不动 | 正常：本校没有隔日预约 | 别管它，看第 6 节 |
+| 窗口一闪就没 / `'1' 不是内部或外部命令` | 用的是旧版 bat | 用发行包里的 `双击刷新会话.bat`，别用以前的 |
+| `[!] 没解到 SERVERID` | 微信那份 Cookie 缺一项 | 先在微信打开一次座位预约，再刷 |
+
+---
+
+## 5. 抢座软件装在别的位置怎么办
+
+工具会**自动找**：只要抢座软件**正在运行**，它就能从进程里认出目录。所以最简单的做法是——
+
+> **先把抢座软件打开，再双击 `双击刷新会话.bat`。**
+
+自动找不到时，用下面任意一种：
+
+| 方法 | 怎么做 |
 |---|---|
-| 取 Cookie | 微信 4.x 的公众号容器是 Chromium，Cookie 用 AES-256-GCM 加密、主密钥由 DPAPI 保护。同一 Windows 用户可直接解开 `%APPDATA%\Tencent\xwechat\radium\web\profiles\*\Network\Cookies` |
-| 塞给软件 | 写进 Windows 凭据管理器的 `IGoLibrary-Ex.Session`（JSON：`cookie/source/savedAt/canAutoRestore`），软件启动即 `RestoreAsync` 自动恢复，不用手贴 |
-| 修二维码 | 上游 `Assets.qrcode.png` 是装饰图；DLL 里资源以 `[uint32 长度][PNG]` 存放，可原位等长改写（PNG + 那句引导文案），再同步 `update-manifest.json` 的哈希，启动器就不会判包损坏 |
+| 打开命令行指定 | 在解压文件夹空白处右键 → 在终端中打开 → 输入 `NEAU-fit.exe check --app-dir "D:\你的路径\app"` |
+| 设环境变量 | Win+R 输入 `sysdm.cpl` → 高级 → 环境变量 → 新建 `IGOLIBRARY_APP_DIR`，值是软件的 `app` 文件夹完整路径 |
 
-细节与证据：[`docs/01-fake-qrcode.md`](docs/01-fake-qrcode.md)、[`docs/02-cookie-and-jwt.md`](docs/02-cookie-and-jwt.md)。
+> 路径必须指到 **`app` 文件夹**（里面有 `IGoLibrary.Ex.Desktop.exe` 的那个）。
 
 ---
 
-## 命令
+## 6. ⚠️ 哪些功能用不了（不是装错，是学校/平台就这样）
+
+先把预期放对：**这个软件有 3 个功能在 NEAU 用不了**，别折腾它们。
+
+| 功能 | 状态 | 原因（都是实测过的） |
+|---|---|---|
+| 软件自带的「扫码取 Cookie」 | ❌ **用不了** | 内置那张二维码是 AI 生成的假图，解不出内容；而且 traceint 的授权码只能从**公众号菜单**带出来，静态二维码天生走不通。→ 用本工具的 `双击刷新会话.bat` 代替（那张假图我已经换成说明卡） |
+| 「远程签到 / 自动签到」 | ❌ **用不了** | NEAU 平台的签到规则是空的（`rule.signRule` 返回 `null`），到馆靠**刷脸/终端验证**，平台侧根本没有可签的环节；直接调签到接口 `wxApp/devices.html` 也回「授权参数错误」。按钮点了没有任何效果，别指望 |
+| 「明日预约 / 隔日预约」 | ⚠️ 对本校无意义 | NEAU 只能约**当天**（`advance_booking` 只有 1 小时），`prereserve` 永远返回 `null` |
+| 「占座（到期自动续约）」 | ⚠️ 能用，注意频率 | 靠平台"暂离保留"规则（暂离 1200 秒、早间 3600 秒），操作太频繁可能被限流 |
+| 「手机控制 / 公网快传」 | ⚠️ 能用，要联网 | 首次会下载 cloudflared（约 54 MB），跟学校无关 |
+| 软件自动更新 | ⚠️ 会覆盖补丁 | 更新会替换整个 `app` 目录，**更新后要重跑一次 `NEAU-fit.exe patch`**（会话不受影响） |
+
+> 一句话：**能用的就是「抢座 / 捡漏 / 取消预约 / 占座」**，签到和扫码这两块不用管。
+
+## 7. 注意事项（务必看一遍）
+
+1. **`cookie.txt` 等于密码**：它在工具文件夹里，等于你账号的临时钥匙，别发给任何人、别传到群里。
+2. **刷完别在微信里点退出登录/重新授权**：会把这份会话顶掉。只是打开座位页面没关系。
+3. **抢座软件更新后要重打二维码补丁**：更新会覆盖文件。更新后双击 `NEAU-fit.exe` 一次，或命令行 `NEAU-fit.exe patch`。
+4. **杀毒软件/Windows 提示**：把解压出来的文件夹加入信任，否则 exe 可能被删。
+5. **别高频改约、别多开小号**：学校对频繁改约有限制，后果自己承担。
+6. 本工具**只操作你自己电脑上的会话**，不上传任何数据。
+7. **远程签到、明日预约在本校用不了**（第 6 节），发现它们报错不用管。
+
+---
+
+## 8. 想还原 / 想卸载
+
+| 想做什么 | 怎么做 |
+|---|---|
+| 还原抢座软件（去掉二维码补丁） | 双击 `NEAU-fit.exe` → 选不了？用命令行：`NEAU-fit.exe revert` |
+| 彻底卸载本工具 | 直接删掉解压出来的文件夹 |
+| 清掉存在电脑里的登录会话 | 控制面板 → 凭据管理器 → Windows 凭据 → 找到 `IGoLibrary-Ex.Session` → 删除 |
+
+---
+
+## 9. 还是不行？按这个顺序做
+
+1. 双击 **`NEAU-fit.exe`**（不带参数）→ 它会做一次体检，把结果截图
+2. 看文件夹里有没有 `cookie.txt`（有 = 微信那份读到了；没有 = 读库失败）
+3. 把体检截图 + 你卡在哪一步，发到仓库的 Issues：<https://github.com/CXTCLL/IGoLibrary-NEAU-fit/issues>
+
+---
+
+## 10. 给会折腾的人（普通用户不用看）
 
 ```powershell
-python scripts\push_session.py                 # 全自动
-python scripts\push_session.py --wait 240      # JWT 过期时最多等 240 秒，等你重新授权后自动接管
-python scripts\push_session.py --no-restart    # 只刷 Cookie，不动软件
-python scripts\push_session.py --no-validate   # 校园网验证接口不通时跳过验证
-python scripts\get_cookie.py --all             # 只导出 Cookie，手动粘贴
-python tools\patch_qrcode.py                   # 打二维码补丁（自动备份 + 改清单哈希）
-python tools\patch_qrcode.py --revert          # 还原官方原版 DLL
-python tools\patch_qrcode.py --save-qr qr.png  # 导出新二维码看看
-python tools\check_install.py                  # 体检
+NEAU-fit.exe                   # 刷新会话（默认）
+NEAU-fit.exe refresh --wait 240   # JWT 过期时最多等 4 分钟，重授权后自动接管
+NEAU-fit.exe check             # 体检
+NEAU-fit.exe patch             # 打二维码补丁（幂等，自动 .bak-1.0.3）
+NEAU-fit.exe revert            # 还原官方 DLL
+NEAU-fit.exe refresh --no-restart --no-validate --force-refresh
 ```
 
-退出码：`0` 成功 ｜ `3` 没找到 Cookie ｜ `5` 验证失败 ｜ `6` JWT 过期（没推给软件）
+- 从源码跑：`python scripts/push_session.py`（需 Python 3.10+、`cryptography`）
+- 自己打包 exe：`powershell -ExecutionPolicy Bypass -File tools\build_exe.ps1`
+- 退出码：`0` 成功 ｜ `3` 没找到 Cookie ｜ `5` 验证失败 ｜ `6` JWT 过期（未推给软件）
+- 原理与取证：[`docs/01-fake-qrcode.md`](docs/01-fake-qrcode.md)、[`docs/02-cookie-and-jwt.md`](docs/02-cookie-and-jwt.md)、[`docs/03-faq.md`](docs/03-faq.md)
+- 其它 traceint（我去图书馆）学校也能用，改 `scripts/push_session.py` 顶部的 `API_URL / ORIGIN / APP_VERSION` 与域名过滤即可
 
 ---
 
-## 前置条件
-
-- Windows（凭据管理器 + DPAPI 依赖）
-- 微信 4.x（`Weixin.exe`，老的 `WeChat.exe` 目录结构不同）
-- `IGoLibrary-Ex` v1.0.3，默认装在 `E:\Applicatiom\IGoLibrary-Ex\app`
-  （换路径：`--app-dir`，或改 `scripts/push_session.py` 顶部的 `APP_DIR`）
-
-## 安全
-
-- `cookie.txt` 里是**可直接登录的会话**，等同密码；本仓库 `.gitignore` 已排除它
-- 脚本不联网（除最后一步 GraphQL 验证）；不上报任何数据
-- 只解本机当前用户的凭据，不做任何越权操作
-
-## 免责
-
-仅供个人在本人账号上自动化自己的座位预约。学校规则、预约频率与后果自行把握。
-`patch_qrcode.py` 只改本机安装文件并留 `.bak-1.0.3` 备份，随时 `--revert`。
-
-## 许可
-
-本仓库脚本 MIT。`IGoLibrary-Ex` 是 [EJianZQ/IGoLibrary](https://github.com/EJianZQ/IGoLibrary) 的项目，
-本仓库不包含其二进制，只在本地对它打补丁。
+许可：MIT。抢座软件本体是 [EJianZQ/IGoLibrary](https://github.com/EJianZQ/IGoLibrary) 的项目，本仓库不含其二进制，只在本机对它打补丁。

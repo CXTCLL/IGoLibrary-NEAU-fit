@@ -38,6 +38,30 @@ import urllib.request
 import ssl
 from ctypes import wintypes
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT not in sys.path:
+    sys.path.insert(0, _ROOT)
+try:
+    from winlocate import (APP_EXE_NAME, kill_by_name, pids_by_name,
+                           resolve_app_dir, running_app_dir, tasklist_has)
+except ImportError:                      # 极端情况下退化为默认路径
+    APP_EXE_NAME = "IGoLibrary.Ex.Desktop.exe"
+
+    def kill_by_name(n):
+        return 0
+
+    def pids_by_name(n):
+        return []
+
+    def tasklist_has(n):
+        return False
+
+    def running_app_dir():
+        return None
+
+    def resolve_app_dir(d=r"E:\Applicatiom\IGoLibrary-Ex\app"):
+        return d
+
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -150,65 +174,6 @@ def decode_text(v: bytes) -> str:
 
 
 # ------------------------------------------------------------------ 微信开关（仅回落用）
-# 用 Win32 快照/终止进程，而不是 taskkill + 管道：
-# 在受限环境（沙箱、某些终端）里子进程管道会被禁掉，tasklist 会静默失败。
-TH32CS_SNAPPROCESS = 0x00000002
-PROCESS_TERMINATE = 0x0001
-
-
-class PROCESSENTRY32(ctypes.Structure):
-    _fields_ = [
-        ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
-        ("th32ProcessID", wintypes.DWORD),
-        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-        ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
-        ("th32ParentProcessID", wintypes.DWORD),
-        ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
-        ("szExeFile", ctypes.c_char * 260),
-    ]
-
-
-def _processes():
-    """返回 [(pid, exe_name), ...]"""
-    k32 = ctypes.windll.kernel32
-    snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
-    if snap == -1 or snap is None:
-        return []
-    out = []
-    try:
-        entry = PROCESSENTRY32()
-        entry.dwSize = ctypes.sizeof(PROCESSENTRY32)
-        ok = k32.Process32First(snap, ctypes.byref(entry))
-        while ok:
-            name = entry.szExeFile.decode("mbcs", "replace")
-            out.append((int(entry.th32ProcessID), name))
-            ok = k32.Process32Next(snap, ctypes.byref(entry))
-    finally:
-        k32.CloseHandle(snap)
-    return out
-
-
-def pids_by_name(name: str):
-    low = name.lower()
-    return [pid for pid, exe in _processes() if exe.lower() == low]
-
-
-def kill_by_name(name: str) -> int:
-    k32 = ctypes.windll.kernel32
-    killed = 0
-    for pid in pids_by_name(name):
-        h = k32.OpenProcess(PROCESS_TERMINATE, False, pid)
-        if h:
-            if k32.TerminateProcess(h, 1):
-                killed += 1
-            k32.CloseHandle(h)
-    return killed
-
-
-def tasklist_has(name: str) -> bool:
-    return bool(pids_by_name(name))
-
-
 def close_wechat() -> bool:
     procs = [p for p in ("Weixin.exe", "WeChat.exe") if tasklist_has(p)]
     if not procs:
@@ -432,7 +397,12 @@ def write_session_credential(cookie: str) -> None:
 def restart_app():
     kill_by_name(APP_PROC)
     time.sleep(1.2)
-    target = APP_LAUNCHER if os.path.exists(APP_LAUNCHER) else APP_EXE
+    app_dir = resolve_app_dir(APP_DIR)
+    launcher = os.path.join(os.path.dirname(app_dir), "IGoLibrary-Ex.exe")
+    target = launcher if os.path.exists(launcher) else os.path.join(app_dir, APP_EXE_NAME)
+    if not os.path.exists(target):
+        print(f"[!] 找不到抢座主程序：{target}（用 --app-dir 或环境变量 IGOLIBRARY_APP_DIR 指定）")
+        return
     subprocess.Popen([target], cwd=os.path.dirname(target))
 
 
